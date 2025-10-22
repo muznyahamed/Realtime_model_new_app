@@ -1,7 +1,17 @@
-GPT‑4o Realtime Voice (WebRTC)
-================================
+GPT‑4o Realtime Voice (WebRTC) - Elderly Care Assistant
+========================================================
 
-A minimal Node + Express server and browser UI to speak to `gpt-4o-realtime-preview-2024-12-17` with your microphone and hear the model reply through your speakers.
+A voice assistant for elderly care that uses `gpt-4o-realtime-preview-2024-12-17` with intelligent reminder detection, conversation logging, and persistent storage.
+
+Features
+--------
+- Real-time voice conversations with warm, elderly-friendly tone
+- Automatic reminder detection and extraction from conversations
+- Full conversation logging (user + AI messages)
+- SQLite database storage for reminders and conversation history
+- Automatic conversation export to text file on disconnect
+- View past conversations and pending reminders
+- REST API for reminders and conversation management
 
 Prereqs
 -------
@@ -32,20 +42,64 @@ Run
 
 How it works
 ------------
-- The server exposes `POST /session` which creates an ephemeral Realtime session token using your server‑side API key:
-  - Calls `POST https://api.openai.com/v1/realtime/sessions` with header `OpenAI-Beta: realtime=v1` and body `{ model, voice, instructions }`.
-  - Returns a short‑lived `client_secret.value` token the browser can use.
-- The browser:
+
+### Server Side
+- `POST /session` creates ephemeral Realtime tokens with:
+  - Elderly-friendly system instructions
+  - `propose_reminder` tool for detecting reminder intent
+  - Configured for `gpt-4o-realtime-preview-2024-12-17`
+- SQLite database stores:
+  - Conversations (session ID, timestamps, duration)
+  - Messages (user + assistant with timestamps)
+  - Reminders (title, when, confidence, status)
+- REST API endpoints:
+  - `POST /api/conversations` - Start new conversation
+  - `PUT /api/conversations/:id/end` - End conversation
+  - `GET /api/conversations` - List all conversations
+  - `GET /api/conversations/:id` - Get conversation with messages
+  - `POST /api/conversations/:id/messages` - Add message
+  - `POST /api/reminders` - Add reminder
+  - `GET /api/reminders` - List pending reminders
+  - `PUT /api/reminders/:id` - Update reminder status
+
+### Browser Side
+- WebRTC connection to Realtime API:
   - Captures mic audio with `getUserMedia`
-  - Creates a `RTCPeerConnection`, adds mic track, and offers to receive audio
-  - Sends its SDP offer to `POST /v1/realtime?model=...` with the ephemeral token
-  - Applies the model’s SDP answer and plays the incoming audio in an `<audio>` element
+  - Creates `RTCPeerConnection` and exchanges SDP
+  - Plays audio responses
+  - Receives events via `oai-events` data channel
+- Conversation tracking:
+  - Creates DB conversation on connect
+  - Logs all user and assistant messages
+  - Saves conversation and downloads text file on disconnect
+- Reminder handling:
+  - Listens for `propose_reminder` tool calls
+  - Saves reminders to database automatically
+  - Shows all pending reminders with Complete/Cancel buttons
+- History viewer:
+  - Browse past conversations
+  - View full message transcripts
+
+Usage Tips
+----------
+- **Say reminder phrases** like:
+  - "Remind me to call my friend tomorrow at 9am"
+  - "I have a doctor's appointment next Tuesday at 2pm"
+  - "Don't forget to take medication at 8pm"
+- The system will automatically detect, extract, and save reminders
+- View pending reminders in the "Detected reminders" section
+- Mark reminders as Complete or Cancel them
+- **Download conversation logs**: Automatically saved to database and downloaded as text file on disconnect
+- **View history**: Click "Load Past Conversations" to browse all previous sessions
 
 Notes
 -----
-- `http://localhost` is a secure context for mic access.
-- If you get a token error, ensure `OPENAI_API_KEY` is set and has Realtime access.
-- Change the voice/model in the UI as desired; default voice is `verse`.
+- `http://localhost` is a secure context for mic access
+- If you get a token error, ensure `OPENAI_API_KEY` is set and has Realtime access
+- Default voice is `verse`; change in UI as needed
+- Database stored in `data.db` in project root
+- Conversation logs track both user speech and AI responses
+- All event types are logged to console for debugging
 
 Scripts
 -------
@@ -54,8 +108,10 @@ Scripts
 
 Files
 -----
-- `src/server.js` – Express server and `/session` endpoint
-- `public/index.html` – Simple controls and audio element
-- `public/app.js` – WebRTC setup, mic capture, Realtime connect
+- `src/server.js` – Express server, `/session` endpoint, REST API
+- `src/db.js` – SQLite database setup and queries
+- `public/index.html` – UI with controls, reminders, and history viewer
+- `public/app.js` – WebRTC, conversation tracking, reminder parsing
+- `data.db` – SQLite database (auto-created on first run)
 
 
